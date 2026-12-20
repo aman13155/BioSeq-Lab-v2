@@ -1,0 +1,150 @@
+[
+  {
+    "tool": "EMBOSS compseq",
+    "what": "base counts (A, C, G, T)",
+    "n": 40,
+    "agree": 40
+  },
+  {
+    "tool": "EMBOSS revseq",
+    "what": "reverse complement (exact string)",
+    "n": 40,
+    "agree": 40
+  },
+  {
+    "tool": "EMBOSS transeq",
+    "what": "six-frame translation: identical set of six proteins (EMBOSS's extra residue for a trailing partial codon ignored)",
+    "n": 40,
+    "agree": 40,
+    "same_frame_labels": 0
+  },
+  {
+    "tool": "EMBOSS getorf (-find 3, ATG start)",
+    "what": "ORFs >= 100 nt incl. stop: identical set per sequence",
+    "n": 40,
+    "agree": 40,
+    "orfs_getorf_with_stop": 550,
+    "orfs_bioseq": 550,
+    "orfs_in_both": 550,
+    "getorf_unterminated_orfs_not_compared": 16,
+    "mismatches": []
+  },
+  {
+    "tool": "EMBOSS fuzznuc",
+    "what": "restriction sites, 20 enzymes: identical positions",
+    "n": 800,
+    "agree": 800,
+    "sites_found": 1043,
+    "mismatches": []
+  },
+  {
+    "tool": "EMBOSS newcpgreport (same thresholds)",
+    "what": "CpG islands: island present/absent per sequence",
+    "n": 20,
+    "agree": 20,
+    "base_overlap_jaccard": 0.909,
+    "bioseq_mean_boundary_error_bp_vs_planted": {
+      "start": 57.6,
+      "end": 41.2,
+      "n": 10
+    },
+    "newcpgreport_mean_boundary_error_bp_vs_planted": {
+      "start": 69.2,
+      "end": 29.1,
+      "n": 10
+    },
+    "examples": [
+      {
+        "seq": "c001",
+        "planted": [
+          757,
+          1509
+        ],
+        "bioseq": [
+          [
+            669,
+            1512
+          ]
+        ],
+        "newcpgreport": [
+          [
+            705,
+            1517
+          ]
+        ]
+      },
+      {
+        "seq": "c002",
+        "planted": [
+          453,
+          1781
+        ],
+        "bioseq": [
+          [
+            408,
+            1772
+          ]
+        ],
+        "newcpgreport": [
+          [
+            455,
+            1677
+          ]
+        ]
+      },
+      {
+        "seq": "c003",
+        "planted": [
+          353,
+          1612
+        ],
+        "bioseq": [
+          [
+            264,
+            1616
+          ]
+        ],
+        "newcpgreport": [
+          [
+            326,
+            1585
+          ]
+        ]
+      },
+      {
+        "seq": "c004",
+        "planted": [
+          539,
+          1825
+        ],
+        "bioseq": [
+          [
+            498,
+            1872
+          ]
+        ],
+        "newcpgreport": [
+          [
+            557,
+            1793
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "tool": "primer3-py calc_tm (SantaLucia 1998)",
+    "what": "nearest-neighbour Tm of 18-30 nt oligos, 50 mM Na+, 250 nM",
+    "n": 30,
+    "as_used_in_app (primer in excess)": {
+      "mean_difference_C": 1.77,
+      "max_abs_difference_C": 2.13,
+      "pearson_r": 0.9998
+    },
+    "same_concentration_convention (equimolar strands, BioSeq Lab's table and salt formula)": {
+      "mean_difference_C": 0.0,
+      "max_abs_difference_C": 0.0,
+      "pearson_r": 1.0
+    }
+  }
+]
