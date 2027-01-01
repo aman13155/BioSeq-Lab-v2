@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from . import databases, dna, pipeline, samples, structure
 
-app = FastAPI(title="BioSeq Lab", version="2.0.0")
+app = FastAPI(title="BioSeq Lab", version="2.2.0")
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 
@@ -59,7 +59,7 @@ JOB_TTL = 3600
 
 def _prune() -> None:
     now = time.time()
-    for jid in [k for k, v in JOBS.items() if now - v["created"] > JOB_TTL]:
+    for jid in [k for k, v in JOBS.items() if v["status"] in ("done", "error") and now - v.get("finished", now) > JOB_TTL]:
         JOBS.pop(jid, None)
 
 
@@ -104,7 +104,10 @@ def get_samples() -> Dict[str, str]:
 
 @app.post("/api/analyze")
 def analyze(req: AnalyzeRequest) -> Dict[str, Any]:
-    seq = pipeline.clean_sequence(req.sequence)
+    try:
+        seq = pipeline.clean_sequence(req.sequence)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
     if not seq:
         raise HTTPException(400, "No sequence letters found in the input.")
     if len(seq) > pipeline.MAX_QC_LENGTH:
@@ -122,7 +125,10 @@ def dna_calc(req: DnaRequest) -> Dict[str, Any]:
 
 @app.post("/api/blast")
 def start_blast(req: BlastRequest) -> Dict[str, str]:
-    seq = pipeline.clean_sequence(req.sequence)
+    try:
+        seq = pipeline.clean_sequence(req.sequence)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
     qc = pipeline.validate_sequence(seq, req.seq_type)
     if not qc["is_valid"]:
         raise HTTPException(400, "Sequence failed QC: " + "; ".join(qc["issues"]))
@@ -151,6 +157,7 @@ def start_predict(req: PredictRequest) -> Dict[str, str]:
 @app.get("/api/blast/{job_id}")  # kept for compatibility
 def job_status(job_id: str) -> Dict[str, Any]:
     with JOBS_LOCK:
+        _prune()
         job = JOBS.get(job_id)
         if not job:
             raise HTTPException(404, "Unknown or expired job.")

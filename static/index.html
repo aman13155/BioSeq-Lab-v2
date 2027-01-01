@@ -35,7 +35,7 @@
 
   <main>
     <section class="hero" id="analyzer">
-      <div class="hero-copy reveal">
+      <div class="hero-copy reveal"><p id="visualization-status" role="status"></p>
         <p class="eyebrow">Sequence analysis lab</p>
         <h1>Watch your sequence <span class="grad">come alive.</span></h1>
         <p class="lede">Paste DNA, RNA or protein. The helix is built from your actual bases and reacts as you type, move the mouse or scroll.</p>
@@ -193,7 +193,7 @@
       <div class="feat-grid">
         <article class="card feat tilt reveal"><span class="num">01</span><h3>Sequence QC</h3><p>Detects DNA, RNA or protein, then reports length, GC content, molecular weight and ambiguity warnings. DNA also gets a full calculator: Tm, CpG islands, restriction sites and six-frame translation.</p></article>
         <article class="card feat tilt reveal"><span class="num">02</span><h3>ORF finder</h3><p>Scans all six reading frames, draws a clickable map, and flies the 3D helix to any ORF you pick.</p></article>
-        <article class="card feat tilt reveal"><span class="num">03</span><h3>NCBI BLAST</h3><p>Checks whether your sequence already exists, with live progress and a novel-or-known verdict.</p></article>
+        <article class="card feat tilt reveal"><span class="num">03</span><h3>NCBI BLAST</h3><p>Checks whether your sequence already exists, with live progress, identity, query coverage and search evidence.</p></article>
         <article class="card feat tilt reveal"><span class="num">04</span><h3>Nine databases</h3><p>NCBI Gene, Ensembl, UniProt, AlphaFold, PDB, KEGG, Reactome, ClinVar and GTEx eQTL, queried in one click.</p></article>
         <article class="card feat tilt reveal"><span class="num">05</span><h3>3D structure</h3><p>Fold new proteins with ESMFold or load AlphaFold DB models, coloured by confidence.</p></article>
         <article class="card feat tilt reveal"><span class="num">06</span><h3>PyMOL export</h3><p>Download the PDB and a ready-made PyMOL script that reproduces the view on your computer.</p></article>
@@ -205,7 +205,7 @@
       <p class="sub reveal">Three steps, no setup.</p>
       <div class="steps">
         <div class="card step tilt reveal"><h3>Paste a sequence</h3><p>DNA, RNA, protein or FASTA. The helix above rebuilds from your real bases as you type.</p></div>
-        <div class="card step tilt reveal"><h3>Analyze</h3><p>QC and ORFs come back instantly. Run BLAST to see whether it is known or new.</p></div>
+        <div class="card step tilt reveal"><h3>Analyze</h3><p>QC and ORFs come back instantly. Run BLAST to inspect similarity in the selected database.</p></div>
         <div class="card step tilt reveal"><h3>Explore</h3><p>Open the gene and protein cards, fold a structure, and export it for PyMOL.</p></div>
       </div>
     </section>

@@ -49,7 +49,7 @@ def _gc_profile(seq: str) -> Dict[str, Any]:
 
 
 def _melting(seq: str) -> Dict[str, Any]:
-    out: Dict[str, Any] = {"wallace": None, "gc_formula": None, "nearest_neighbor": None,
+    out: Dict[str, Any] = {"wallace": None, "gc_formula": None, "nearest_neighbor": None, "nearest_neighbor_equimolar": None,
                            "conditions": "Na+ 50 mM, 250 nM oligo in excess over its target (the usual PCR primer assumption; calculators that assume equal strand amounts give a Tm about 2 C lower), no Mg2+ or dNTPs"}
     if not set(seq) <= set("ACGT") or len(seq) < 4:
         out["note"] = "Melting temperature needs at least 4 unambiguous bases (A, C, G, T)."
@@ -68,6 +68,7 @@ def _melting(seq: str) -> Dict[str, Any]:
     if 8 <= len(seq) <= 120:
         try:
             out["nearest_neighbor"] = round(float(mt.Tm_NN(seq, Na=50, dnac1=250, dnac2=0)), 2)
+            out["nearest_neighbor_equimolar"] = round(float(mt.Tm_NN(seq, Na=50, dnac1=125, dnac2=125)), 2)
         except Exception:
             pass
     else:
@@ -113,6 +114,8 @@ def calculate(raw: str, start: Optional[int] = None, end: Optional[int] = None) 
     from .pipeline import clean_sequence  # local import keeps modules independent
 
     cleaned = clean_sequence(raw)
+    if "T" in cleaned and "U" in cleaned:
+        raise ValueError("Mixed thymine and uracil; submit DNA or RNA, not a mixed alphabet.")
     converted_from_rna = "U" in cleaned and "T" not in cleaned
     full = cleaned.replace("U", "T")
     if not full:
@@ -148,6 +151,7 @@ def calculate(raw: str, start: Optional[int] = None, end: Optional[int] = None) 
     cpg = seq.count("CG")
     cpg_oe = _ratio(cpg * n, counts["C"] * counts["G"])
 
+    islands = dna_extras.cpg_islands(seq)
     bio = Seq(seq)
     rc = bio.reverse_complement()
     frames = []
@@ -169,8 +173,8 @@ def calculate(raw: str, start: Optional[int] = None, end: Optional[int] = None) 
         "molecular_weight": {"single_stranded": mw_ss, "double_stranded": mw_ds},
         "melting_temp": _melting(seq),
         "cpg": {"count": cpg, "observed_expected": cpg_oe},
-        "cpg_islands": dna_extras.cpg_islands(seq)["islands"],
-        "cpg_criteria": dna_extras.cpg_islands(seq)["criteria"],
+        "cpg_islands": islands["islands"],
+        "cpg_criteria": islands["criteria"],
         "dinucleotides": dna_extras.dinucleotides(seq)["cells"],
         "codon_usage": dna_extras.codon_usage(seq),
         "gc_profile": _gc_profile(seq),
