@@ -125,3 +125,18 @@ Light theme by default with a dark toggle in the nav (remembered in your browser
 - Sequence type detection: DNA with `N` or other IUPAC codes was being classed as Protein. Fixed.
 - Molecular weight: the notebook passed `"dna"` (lower-case) to Biopython, which raises, so it always reported 0 Da. Now passes `"DNA"` / `"RNA"` / `"protein"`.
 - ORFs always run for DNA/RNA (the notebook only ran them for novel sequences), and nested ATGs inside an ORF are skipped.
+
+### 2.1 validation revision
+Single-record FASTA only; multi-record requests return HTTP 400. BLAST labels describe
+the top single HSP evidence, not biological novelty. Top-hit thresholds are 99%
+identity, 95% query-span coverage and E-value ≤0.001; these are descriptive, not
+validated classification cutoffs. The analysis UI no longer depends on WebGL/CDN
+availability. In-memory jobs expire after completion and do not survive restarts.
+
+### 2.2 validation revision
+The input cleaner rejects punctuation, misplaced FASTA headers and multi-record inputs;
+ASCII digits and whitespace remain accepted formatting. Mixed T/U is invalid for both QC
+and calculator; GC percentage uses only unambiguous bases, undefined molecular weight
+is null. BLAST requests are spaced by 10 seconds across local threads and per-RID polling
+by at least 60 seconds. Use one Uvicorn process; a distributed deployment needs a shared
+limiter. Public service validation is separate.

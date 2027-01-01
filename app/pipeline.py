@@ -10,9 +10,11 @@ import io
 import os
 import re
 import time
+import threading
 import urllib.parse
 import urllib.request
 from collections import Counter
+from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
 
 from Bio import Entrez, SeqIO
@@ -38,9 +40,18 @@ MAX_BLAST_LENGTH = 5_000
 # Input cleaning
 # --------------------------------------------------------------------------
 def clean_sequence(raw: str) -> str:
-    """Drop FASTA headers, whitespace, digits and stray symbols; upper-case."""
-    lines = [ln for ln in raw.splitlines() if not ln.lstrip().startswith(">")]
-    return re.sub(r"[^A-Za-z]", "", "".join(lines)).upper()
+    """Single raw or FASTA record; only whitespace/ASCII digits are formatting."""
+    lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+    headers = [i for i, ln in enumerate(lines) if ln.startswith(">")]
+    if len(headers) > 1:
+        raise ValueError("Multiple FASTA records are not supported; submit one record per request.")
+    if headers and headers[0] != 0:
+        raise ValueError("FASTA header must precede sequence content.")
+    body = "".join(lines[1:] if headers else lines)
+    cleaned = re.sub(r"[\s0-9]", "", body)
+    if re.search(r"[^A-Za-z]", cleaned):
+        raise ValueError("Unsupported sequence symbol; use letters, whitespace or numeric position labels.")
+    return cleaned.upper()
 
 
 # --------------------------------------------------------------------------
@@ -57,6 +68,8 @@ def detect_sequence_type(sequence: str) -> str:
         return "Unknown"
     seq_set = set(sequence)
     nuc_like = sum(1 for c in sequence if c in "ACGTUN") / len(sequence)
+    if "T" in seq_set and "U" in seq_set:
+        return "Unknown"
     if nuc_like >= 0.9 and seq_set <= (set("ACGTU") | AMBIGUOUS_NUC):
         return "RNA" if ("U" in seq_set and "T" not in seq_set) else "DNA"
     if seq_set <= (PROTEIN_CHARS | AMBIGUOUS_PROTEIN):
@@ -103,23 +116,24 @@ def validate_sequence(sequence: str, seq_type: Optional[str] = None) -> Dict[str
             issues.append(f"High ambiguous content: {pct:.1f}%")
 
     gc_content = None
-    if seq_type in ("DNA", "RNA") and length:
-        try:
-            gc_content = gc_fraction(sequence) * 100
+    if seq_type in ("DNA", "RNA") and not invalid:
+        unambiguous = sum(sequence.count(c) for c in ("ACGT" if seq_type == "DNA" else "ACGU"))
+        if unambiguous:
+            gc_content = 100 * (sequence.count("G") + sequence.count("C")) / unambiguous
             if gc_content < 20 or gc_content > 80:
                 issues.append(f"Unusual GC content: {gc_content:.1f}%")
-        except Exception:
-            issues.append("Could not calculate GC content")
-
-    # Biopython wants exactly "DNA", "RNA" or "protein" (the notebook passed
-    # lower-case "dna", which always raised and left the weight at 0).
-    mol_weight = 0.0
+        else:
+            issues.append("GC content unavailable (no unambiguous residues).")
+    mol_weight = None
     bio_type = {"DNA": "DNA", "RNA": "RNA", "Protein": "protein"}.get(seq_type)
     if bio_type and not invalid:
-        try:
-            mol_weight = float(molecular_weight(sequence, seq_type=bio_type))
-        except Exception:
-            issues.append("Could not calculate molecular weight (ambiguous residues)")
+        if ambiguous_count:
+            issues.append("Molecular weight unavailable (ambiguous residues).")
+        else:
+            try:
+                mol_weight = float(molecular_weight(sequence, seq_type=bio_type))
+            except ValueError:
+                issues.append("Could not calculate molecular weight.")
 
     if seq_type in ("DNA", "RNA"):
         for base in "ATGCU":
@@ -195,7 +209,7 @@ def quick_analysis(raw: str, seq_type: Optional[str] = None, min_orf: int = 100)
     result["recommendation"] = (
         "Fix QC issues and re-submit"
         if not qc["is_valid"]
-        else "QC passed. Run the database search to check whether this sequence is already known."
+        else "QC passed. Run the database search to inspect similarity in the selected database."
     )
     return result
 
@@ -204,7 +218,22 @@ def quick_analysis(raw: str, seq_type: Optional[str] = None, min_orf: int = 100)
 # NCBI BLAST + annotation (slow: runs in a background job)
 # --------------------------------------------------------------------------
 BLAST_URL = "https://blast.ncbi.nlm.nih.gov/Blast.cgi"
-UA = "bioseq-lab/1.0 (educational project)"
+UA = "bioseq-lab/2.2 (educational project)"
+# One limiter shared by all BLAST jobs in the single deployed application process.
+BLAST_CONTACT_INTERVAL = 10.0
+BLAST_RID_INTERVAL = 60.0
+_BLAST_CONTACT_LOCK = threading.Lock()
+_BLAST_LAST_CONTACT = None
+
+def _wait_blast_contact() -> None:
+    global _BLAST_LAST_CONTACT
+    with _BLAST_CONTACT_LOCK:
+        if _BLAST_LAST_CONTACT is not None:
+            delay = BLAST_CONTACT_INTERVAL - (time.monotonic() - _BLAST_LAST_CONTACT)
+            if delay > 0:
+                time.sleep(delay)
+        _BLAST_LAST_CONTACT = time.monotonic()
+
 
 
 def _blast_request(params: Dict[str, Any], post: bool = False, timeout: int = 60) -> str:
@@ -213,6 +242,7 @@ def _blast_request(params: Dict[str, Any], post: bool = False, timeout: int = 60
         req = urllib.request.Request(BLAST_URL, data=data.encode(), headers={"User-Agent": UA})
     else:
         req = urllib.request.Request(f"{BLAST_URL}?{data}", headers={"User-Agent": UA})
+    _wait_blast_contact()
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read().decode("utf-8", "replace")
 
@@ -267,7 +297,7 @@ def blast_search(
 
         start = time.time()
         unknown = 0
-        time.sleep(min(eta, 20))  # NCBI asks clients to wait before the first poll
+        time.sleep(max(BLAST_RID_INTERVAL, eta))  # wait at least one minute per RID
         while True:
             waited = int(time.time() - start)
             if waited > max_wait:
@@ -286,7 +316,7 @@ def blast_search(
             else:
                 unknown = 0
             note(stage=f"NCBI is searching... {waited}s elapsed", rid=rid, eta=eta)
-            time.sleep(15 if unknown == 0 else 8)  # NCBI asks for >= 10 s between polls normally
+            time.sleep(BLAST_RID_INTERVAL)
 
         note(stage="Downloading results...", rid=rid)
         xml = _blast_request({"CMD": "Get", "FORMAT_TYPE": "XML", "RID": rid}, timeout=120)
@@ -306,6 +336,7 @@ def blast_search(
                     "bit_score": hsp.bits,
                     "identity": hsp.identities / hsp.align_length * 100,
                     "alignment_length": hsp.align_length,
+                    "query_coverage": 100 * (abs(hsp.query_end - hsp.query_start) + 1) / len(sequence),
                     "species": species,
                 }
             )
@@ -351,32 +382,26 @@ def fetch_annotation(accession: str, seq_type: str) -> Optional[Dict[str, Any]]:
 def database_search(
     sequence: str, seq_type: str, fast: bool = True, progress: Optional[Callable[..., None]] = None
 ) -> Dict[str, Any]:
-    """BLAST + novelty call + annotation. Same thresholds as the notebook."""
+    """Describe search evidence, never infer novelty from an absent hit."""
     hits = blast_search(sequence, seq_type, max_hits=10, progress=progress, fast=fast)
-    is_novel, annotation = True, None
-
-    if hits:
-        best = hits[0]
-        if best["identity"] >= 99.0 and best["e_value"] < 1e-50:
-            is_novel = False
-            annotation = fetch_annotation(best["accession"], seq_type)
-
-    if progress:
-        progress(stage="Reading annotation..." if not is_novel else "Finishing up...")
-    if not is_novel:
-        rec = (
-            "Sequence FOUND in database. Review annotations, species information, "
-            "and functional characterization from existing literature."
-        )
-    elif seq_type in ("DNA", "RNA"):
-        rec = (
-            "NEW SEQUENCE DETECTED. Proceed with ORF analysis to identify potential coding "
-            "regions, then perform protein BLAST on translated sequences."
-        )
+    database = ("swissprot" if fast else "nr") if seq_type == "Protein" else ("refseq_rna" if fast else "nt")
+    annotation = None
+    thresholds = {"identity_pct": 99.0, "query_coverage_pct": 95.0, "max_e_value": 0.001}
+    if not hits:
+        status = "no_hits_in_selected_database"
+        rec = "No hits were returned for the selected search settings; this does not establish biological novelty."
     else:
-        rec = (
-            "NEW SEQUENCE DETECTED. Proceed with Multiple Sequence Alignment (MSA) to identify "
-            "conserved domains and functional motifs."
-        )
-
-    return {"is_novel": is_novel, "blast_hits": hits, "best_annotation": annotation, "recommendation": rec}
+        best = hits[0]
+        strong = (best["identity"] >= thresholds["identity_pct"]
+                  and best.get("query_coverage", 0) >= thresholds["query_coverage_pct"]
+                  and best["e_value"] <= thresholds["max_e_value"])
+        status = "high_coverage_similarity" if strong else "partial_or_lower_confidence_similarity"
+        rec = ("The top hit meets the descriptive similarity thresholds." if strong else
+               "The top hit does not meet all descriptive similarity thresholds.") + " Review alignment, database scope and annotation; similarity alone is not identity or biological novelty."
+        if progress:
+            progress(stage="Reading annotation...")
+        annotation = fetch_annotation(best["accession"], seq_type)
+    return {"match_status": status, "blast_hits": hits, "best_annotation": annotation,
+            "recommendation": rec, "database": database, "query_length": len(sequence),
+            "retrieved_utc": datetime.now(timezone.utc).isoformat(), "thresholds": thresholds,
+            "coverage_definition": "Top single HSP query span / query length; not union of HSPs."}

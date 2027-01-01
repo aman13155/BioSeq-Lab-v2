@@ -1,0 +1,11 @@
+# Versions in the recorded local validation; Python 3.12.16.
+biopython==1.89
+numpy==2.6.0
+primer3-py==2.4.1
+fastapi==0.141.1
+starlette==1.6.0
+pydantic==2.13.4
+uvicorn==0.52.1
+httpx==0.28.1
+anyio==4.14.2
+playwright==1.62.0

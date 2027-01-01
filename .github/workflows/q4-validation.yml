@@ -1,0 +1,56 @@
+name: Q4 validation
+on:
+  push:
+    branches: [q4-validation-v3]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt playwright
+      - run: python -m playwright install --with-deps ${{ matrix.engine }}
+      - name: Run local browser fallback suite
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          p = Path('validation/browser_tests.py')
+          s = p.read_text()
+          s = s.replace("browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox','--disable-webgl'],headless=True)", "browser=getattr(pw,os.environ['ENGINE']).launch(headless=True,**({'args':['--no-sandbox','--disable-webgl']} if os.environ['ENGINE']=='chromium' else {}))")
+          Path('validation/browser_ci.py').write_text(s)
+          PY
+          python validation/browser_ci.py . browser-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-${{ matrix.engine }}
+          path: browser-evidence/
+  emboss:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y emboss
+      - run: pip install -r requirements.txt primer3-py
+      - run: python validation/compare_tools.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emboss-validation
+          path: validation/results.json

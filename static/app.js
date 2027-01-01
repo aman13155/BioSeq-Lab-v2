@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+let THREE = null;
 
 /* ============================================================================
    Helpers
@@ -12,13 +12,18 @@ const smooth = (x, a, b) => { const t = clamp((x - a) / (b - a)); return t * t *
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function cleanSeq(raw) {
-  return raw.split(/\r?\n/).filter((l) => !l.trim().startsWith('>')).join('').replace(/[^A-Za-z]/g, '').toUpperCase();
+  const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const headers = lines.map((l,i) => l.startsWith('>') ? i : -1).filter(i => i >= 0);
+  if (headers.length > 1 || (headers.length && headers[0] !== 0)) return '';
+  const seq = (headers.length ? lines.slice(1) : lines).join('').replace(/[\s0-9]/g,'');
+  return /[^A-Za-z]/.test(seq) ? '' : seq.toUpperCase();
 }
 function guessType(s) {
   if (!s) return '–';
+  if (s.includes('T') && s.includes('U')) return 'Unknown';
   let n = 0; for (const c of s) if ('ACGTUN'.includes(c)) n++;
-  if (n / s.length >= 0.9) return s.includes('U') && !s.includes('T') ? 'RNA' : 'DNA';
-  return 'Protein';
+  if (n / s.length >= 0.9 && /^[ACGTUNRYSWKMBDHV]+$/.test(s)) return s.includes('U') && !s.includes('T') ? 'RNA' : 'DNA';
+  return /^[ACDEFGHIKLMNPQRSTVWYXBZJ]+$/.test(s) ? 'Protein' : 'Unknown';
 }
 
 /* Colours */
@@ -31,42 +36,49 @@ const hex = (n) => '#' + n.toString(16).padStart(6, '0');
    3D scene
    ========================================================================== */
 const canvas = $('#bg');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+const N = 56, RISE = 0.28, TURN = Math.PI / 5, R0 = 1.5;
+let renderer, scene, camera, ambient, glow, glow2, particles, rig, beadsA, beadsB, rungsA, rungsB, lineA, lineB;
+let _c, _w, dummy, clock;
+function initScene() {
+renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-const scene = new THREE.Scene();
+scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x060914, 0.022);
-const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
 camera.position.set(0, 0, 18);
 
-const ambient = new THREE.AmbientLight(0xaab8ff, 0.7); scene.add(ambient);
+ambient = new THREE.AmbientLight(0xaab8ff, 0.7); scene.add(ambient);
 const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(5, 8, 10); scene.add(sun);
-const glow = new THREE.PointLight(0x22d3ee, 40, 40); glow.position.set(-6, 0, 6); scene.add(glow);
-const glow2 = new THREE.PointLight(0xf472b6, 30, 40); glow2.position.set(6, 4, 4); scene.add(glow2);
+glow = new THREE.PointLight(0x22d3ee, 40, 40); glow.position.set(-6, 0, 6); scene.add(glow);
+glow2 = new THREE.PointLight(0xf472b6, 30, 40); glow2.position.set(6, 4, 4); scene.add(glow2);
 
 /* Drifting particles */
 const P = 900;
 const pPos = new Float32Array(P * 3);
 for (let i = 0; i < P; i++) { pPos[i * 3] = (Math.random() - 0.5) * 80; pPos[i * 3 + 1] = (Math.random() - 0.5) * 50; pPos[i * 3 + 2] = (Math.random() - 0.5) * 50 - 5; }
 const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 0.09, color: 0x8ea2ff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+particles = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 0.09, color: 0x8ea2ff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
 scene.add(particles);
 
 /* Helix rig. Axis is vertical; a window of N bases slides along the sequence. */
-const N = 56, RISE = 0.28, TURN = Math.PI / 5, R0 = 1.5;
-const rig = new THREE.Group(); scene.add(rig);
+rig = new THREE.Group(); scene.add(rig);
 
 const beadGeo = new THREE.SphereGeometry(0.2, 20, 14);
 const rungGeo = new THREE.BoxGeometry(1, 0.07, 0.07); rungGeo.translate(0.5, 0, 0); // spans x: 0..1
 const mat = () => new THREE.MeshStandardMaterial({ roughness: 0.32, metalness: 0.15 });
 const mk = (geo) => { const m = new THREE.InstancedMesh(geo, mat(), N); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; rig.add(m); return m; };
-const beadsA = mk(beadGeo), beadsB = mk(beadGeo), rungsA = mk(rungGeo), rungsB = mk(rungGeo);
+beadsA = mk(beadGeo), beadsB = mk(beadGeo), rungsA = mk(rungGeo), rungsB = mk(rungGeo);
 
-const lineA = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x8ea2ff, transparent: true, opacity: 0.35 }));
-const lineB = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x8ea2ff, transparent: true, opacity: 0.35 }));
+lineA = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x8ea2ff, transparent: true, opacity: 0.35 }));
+lineB = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x8ea2ff, transparent: true, opacity: 0.35 }));
 lineA.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
 lineB.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
 lineA.frustumCulled = lineB.frustumCulled = false;
 rig.add(lineA, lineB);
+
+  _c = new THREE.Color(); _w = new THREE.Color(0xffffff);
+  dummy = new THREE.Object3D(); clock = new THREE.Clock();
+}
 
 /* State shared by UI + animation */
 const S = {
@@ -90,7 +102,7 @@ function markOrfs(orfs) {
   S.lastBase = -1;
 }
 
-const _c = new THREE.Color(), _w = new THREE.Color(0xffffff);
+
 function recolor(base) {
   const L = S.seq.length;
   for (let i = 0; i < N; i++) {
@@ -104,7 +116,7 @@ function recolor(base) {
   for (const m of [beadsA, beadsB, rungsA, rungsB]) m.instanceColor.needsUpdate = true;
 }
 
-const dummy = new THREE.Object3D();
+
 function updateHelix(t, dt) {
   const L = S.seq.length;
   if (!L) return;
@@ -149,6 +161,7 @@ function updateHelix(t, dt) {
 
 /* Layout: helix sits in the empty left column on desktop, centred and dim on mobile */
 function layout() {
+  if (!renderer || !camera || !rig) return;
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -181,8 +194,9 @@ addEventListener('pointerdown', () => { S.pulse = Math.max(S.pulse, 0.9); });
 let lastScroll = 0;
 addEventListener('scroll', () => { S.scrollV += (scrollY - lastScroll); lastScroll = scrollY; S.scrollY = scrollY; }, { passive: true });
 
-const clock = new THREE.Clock();
+
 function frame() {
+  if (!renderer) return;
   requestAnimationFrame(frame);
   if (document.hidden) { clock.getDelta(); return; }
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
@@ -231,6 +245,10 @@ function showErr(msg) { errBox.textContent = msg || ''; errBox.hidden = !msg; }
 
 let typingTimer;
 function onInput() {
+  if (ta.value.split(/\r?\n/).filter(l => l.trim().startsWith('>')).length > 1) {
+    $('#live-type').textContent = 'Multiple records'; $('#live-len').textContent = '–';
+    clearTimeout(typingTimer); setHelixSequence('', 'DNA'); return;
+  }
   const seq = cleanSeq(ta.value);
   const type = typeSel.value || guessType(seq);
   $('#live-type').textContent = seq ? type : '–';
@@ -266,7 +284,7 @@ async function api(path, body) {
 goBtn.addEventListener('click', analyze);
 async function analyze() {
   showErr('');
-  if (!cleanSeq(ta.value)) { showErr('Paste a sequence first, or try one of the samples.'); return; }
+  if (!ta.value.trim()) { showErr('Paste a sequence first, or try one of the samples.'); return; }
   goBtn.disabled = true; goBtn.textContent = 'Analyzing…'; S.hold = 1;
   try {
     const data = await api('/api/analyze', { sequence: ta.value, seq_type: typeSel.value || null, min_orf: Number(minOrf.value) || 100 });
@@ -395,7 +413,7 @@ async function startBlast() {
   } catch (e) { failBlast(e.message); }
 }
 function failBlast(msg) {
-  clearInterval(blastTimer); S.hold = 0; pill.textContent = 'live helix'; pill.classList.remove('busy');
+  clearInterval(blastTimer); S.hold = 0; pill.textContent = 'analysis ready'; pill.classList.remove('busy');
   const box = $('#blast-status'); box.hidden = false; box.className = 'blast-status fail'; box.textContent = `BLAST failed: ${msg}`;
   const btn = $('#blast-btn'); btn.disabled = false; btn.textContent = 'Retry BLAST';
 }
@@ -405,15 +423,13 @@ function finishBlast(r) {
   $('#blast-status').hidden = true;
   const btn = $('#blast-btn'); btn.disabled = false; btn.textContent = 'Run again';
   const out = $('#blast-out');
-  let html = r.is_novel
-    ? `<div class="verdict novel"><b>Novel or divergent.</b> ${r.blast_hits.length ? `Best match is only ${r.blast_hits[0].identity.toFixed(1)}% identical.` : 'No BLAST hits found.'} ${esc(r.recommendation)}</div>`
-    : `<div class="verdict known"><b>Found in the database.</b> ${esc(r.recommendation)}</div>`;
-
+  const labels = {high_coverage_similarity: 'High-coverage similarity', partial_or_lower_confidence_similarity: 'Partial or lower-confidence similarity', no_hits_in_selected_database: 'No hits in selected database'};
+  let html = `<div class="verdict"><b>${esc(labels[r.match_status] || 'Search evidence')}</b> ${esc(r.recommendation)}<br>Database: ${esc(r.database)} · Retrieved: ${esc(r.retrieved_utc)}</div>`;
   if (r.blast_hits.length) {
-    html += '<div class="table-wrap"><table><thead><tr><th>Accession</th><th>Description</th><th>Species</th><th>Identity</th><th>E-value</th><th>Bits</th></tr></thead><tbody>';
+    html += '<div class="table-wrap"><table><thead><tr><th>Accession</th><th>Description</th><th>Species</th><th>Identity</th><th>Query coverage</th><th>E-value</th><th>Bits</th></tr></thead><tbody>';
     for (const h of r.blast_hits) {
       html += `<tr><td><code>${esc(h.accession)}</code></td><td class="wrapc">${esc(h.definition)}</td><td>${esc(h.species)}</td>
-        <td><span class="mini"><i style="width:${clamp(h.identity, 0, 100)}%"></i></span>${h.identity.toFixed(1)}%</td><td>${h.e_value.toExponential(1)}</td><td>${h.bit_score.toFixed(0)}</td></tr>`;
+        <td><span class="mini"><i style="width:${clamp(h.identity, 0, 100)}%"></i></span>${h.identity.toFixed(1)}%</td><td>${h.query_coverage == null ? "n/a" : h.query_coverage.toFixed(1) + "%"}</td><td>${h.e_value.toExponential(1)}</td><td>${h.bit_score.toFixed(0)}</td></tr>`;
     }
     html += '</tbody></table></div>';
   }
@@ -603,6 +619,7 @@ async function showStructure(acc, host) {
 }
 
 function buildViewer(host, pdb) {
+  if (!THREE) throw new Error("3D library unavailable");
   const pts = [], conf = [];
   for (const line of pdb.split('\n')) {
     if (line.startsWith('ATOM') && line.slice(12, 16) === ' CA ') {
@@ -716,7 +733,7 @@ async function showModel(slot, host, pdb) {
     return st;
   } catch (e) {
     host.innerHTML = '';
-    try { buildViewer(host, pdb); } catch (e2) { host.innerHTML = `<div class="af-msg">Could not render the model (${esc(e2.message)}).</div>`; }
+    try { buildViewer(host, pdb); } catch (e2) { host.innerHTML = `<div class="af-msg">3D unavailable; PDB export is available (${esc(e2.message)}).</div>`; }
     return null;
   }
 }
@@ -856,16 +873,16 @@ function foldFromOrf(i) {
 const root = document.documentElement;
 const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
 const fxOn = fine && !calm;
-if (fxOn) document.body.classList.add('fx');
+
 
 const THEMES = {
-  light: { fog: 0xeef3fb, pCol: 0x6366f1, pOp: 0.55, pBlend: THREE.NormalBlending, line: 0x64748b, lineOp: 0.55, amb: 1.0, shapes: [0x0ea5e9, 0x7c3aed, 0xec4899] },
-  dark: { fog: 0x060914, pCol: 0x8ea2ff, pOp: 0.55, pBlend: THREE.AdditiveBlending, line: 0x8ea2ff, lineOp: 0.35, amb: 0.7, shapes: [0x22d3ee, 0x8b5cf6, 0xf472b6] },
+  light: { fog: 0xeef3fb, pCol: 0x6366f1, pOp: 0.55, pBlend: 'NormalBlending', line: 0x64748b, lineOp: 0.55, amb: 1.0, shapes: [0x0ea5e9, 0x7c3aed, 0xec4899] },
+  dark: { fog: 0x060914, pCol: 0x8ea2ff, pOp: 0.55, pBlend: 'AdditiveBlending', line: 0x8ea2ff, lineOp: 0.35, amb: 0.7, shapes: [0x22d3ee, 0x8b5cf6, 0xf472b6] },
 };
 
 /* floating wireframe solids that drift and shift with the mouse */
 const shapeMeshes = [];
-{
+function initShapes() {
   const geos = [new THREE.IcosahedronGeometry(1, 0), new THREE.OctahedronGeometry(1, 0), new THREE.TorusGeometry(0.8, 0.25, 8, 24), new THREE.TetrahedronGeometry(1.1, 0)];
   const spots = [[-24, 9, -8], [22, 10, -10], [-18, -9, -6], [25, -7, -9], [4, 13, -14], [-5, -13, -12], [14, 2, -16], [-28, 0, -14], [30, 3, -12]];
   spots.forEach(([x, y, z], i) => {
@@ -880,12 +897,14 @@ const shapeMeshes = [];
 function applyTheme(name) {
   const T = THEMES[name] || THEMES.light;
   root.dataset.theme = name;
+  if (scene && particles && lineA && lineB) {
   scene.fog.color.setHex(T.fog);
   particles.material.color.setHex(T.pCol); particles.material.opacity = T.pOp;
-  particles.material.blending = T.pBlend; particles.material.needsUpdate = true;
+  particles.material.blending = THREE[T.pBlend]; particles.material.needsUpdate = true;
   for (const l of [lineA, lineB]) { l.material.color.setHex(T.line); l.material.opacity = T.lineOp; }
   ambient.intensity = T.amb;
   shapeMeshes.forEach((m, i) => m.material.color.setHex(T.shapes[i % 3]));
+  }
   try { localStorage.setItem('theme', name); } catch { /* private mode */ }
 }
 applyTheme(root.dataset.theme === 'dark' ? 'dark' : 'light');
@@ -993,7 +1012,8 @@ function renderDna(r) {
 
   h += `<h4>Melting temperature</h4><div class="table-wrap"><table><thead><tr><th>Method</th><th>Tm</th><th>Good for</th></tr></thead><tbody>
     <tr><td>Wallace rule (2·(A+T) + 4·(G+C))</td><td>${mt.wallace != null ? nf(mt.wallace, 1) + ' °C' : 'n/a'}</td><td>rough estimate, short oligos (4–30 nt)</td></tr>
-    <tr><td>Nearest-neighbor</td><td>${mt.nearest_neighbor != null ? nf(mt.nearest_neighbor, 1) + ' °C' : 'n/a'}</td><td>primers and probes, 8–120 nt</td></tr>
+    <tr><td>Nearest-neighbor</td><td>${mt.nearest_neighbor != null ? nf(mt.nearest_neighbor, 1) + ' °C' : 'n/a'}</td><td>250 nM primer in excess, 8–120 nt</td></tr>
+    <tr><td>Nearest-neighbor (equimolar)</td><td>${mt.nearest_neighbor_equimolar != null ? nf(mt.nearest_neighbor_equimolar, 2) + " °C" : "n/a"}</td><td>125 nM per strand, 50 mM Na+</td></tr>
     <tr><td>GC-content formula</td><td>${mt.gc_formula != null ? nf(mt.gc_formula, 1) + ' °C' : 'n/a'}</td><td>longer sequences (50 nt or more)</td></tr></tbody></table></div>
     <p class="muted">Conditions: ${esc(mt.conditions)}.${mt.note ? ' ' + esc(mt.note) : ''}</p>`;
 
@@ -1063,6 +1083,22 @@ $('#dna-card').addEventListener('click', (ev) => {
    Boot
    ========================================================================== */
 setHelixSequence('', 'DNA');
-layout();
 observeReveals();
-requestAnimationFrame(frame);
+function disableScene() {
+  try { renderer?.dispose(); } catch {}
+  renderer = null; scene = null;
+  canvas.hidden = true; if (pill.textContent === 'live helix') pill.textContent = '2D ready'; document.body.classList.remove('fx');
+  document.documentElement.dataset.visualization = '2d';
+  const note = $('#visualization-status'); if (note) note.textContent = '2D mode: 3D visualization unavailable; analysis remains available.';
+}
+if (calm) disableScene();
+else import('three').then(module => {
+  THREE = module;
+  try {
+    initScene(); initShapes(); applyTheme(root.dataset.theme === 'dark' ? 'dark' : 'light');
+    layout(); if (fxOn) document.body.classList.add('fx');
+    document.documentElement.dataset.visualization = '3d';
+    canvas.addEventListener('webglcontextlost', disableScene, {once: true});
+    requestAnimationFrame(frame);
+  } catch { disableScene(); }
+}).catch(disableScene);
