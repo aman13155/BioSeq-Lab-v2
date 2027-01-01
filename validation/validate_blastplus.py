@@ -22,7 +22,7 @@ for kind,program,dbtype in [('dna','blastn','nucl'),('protein','blastp','prot')]
         length=int(h.findtext('Hsp_align-len')); qspan=abs(int(h.findtext('Hsp_query-to'))-int(h.findtext('Hsp_query-from')))+1
         expected={'accession':x.findtext('Hit_accession'),'identity':100*int(h.findtext('Hsp_identity'))/length,'query_coverage':100*qspan/len(rec.seq),'alignment_length':length,'e_value':float(h.findtext('Hsp_evalue')),'bit_score':float(h.findtext('Hsp_bit-score'))}
         top=hits[0];checks={k: (math.isclose(top[k],v,rel_tol=1e-9) if isinstance(v,(int,float)) else top[k]==v) for k,v in expected.items()}
-        checks['exact_self_hit']=rec.id==top['accession'] and top['identity']==100 and top['query_coverage']==100
+        checks['exact_self_hit']=(rec.id==top['accession'] or (rec.id.rsplit('.',1)[0]==top['accession'] and rec.id in (x.findtext('Hit_id','')+'|'+x.findtext('Hit_def','')).replace(' ','|').split('|'))) and top['identity']==100 and top['query_coverage']==100
         assert all(checks.values()),(kind,rec.id,top,checks)
         # Full application submit/poll/retrieve with actual XML, not a live HTTP test.
         with patch('app.pipeline._blast_request',side_effect=['RID = FIXTURE012\nRTOE = 10\n','Status=READY\nThereAreHits=yes',raw]) as net,patch('app.pipeline.time.sleep') as sleep:
