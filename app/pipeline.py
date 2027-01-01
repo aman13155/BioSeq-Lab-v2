@@ -247,6 +247,38 @@ def _blast_request(params: Dict[str, Any], post: bool = False, timeout: int = 60
         return resp.read().decode("utf-8", "replace")
 
 
+def parse_blast_xml(xml: str, query_length: int, max_hits: int = 10) -> List[Dict[str, Any]]:
+    """Parse a single-query NCBI BLAST XML result using the first HSP per hit."""
+    record = NCBIXML.read(io.StringIO(xml))
+    if query_length <= 0 or record.query_length != query_length:
+        raise ValueError("BLAST XML query length does not match the submitted query.")
+    hits = []
+    for aln in record.alignments[:max_hits]:
+        if not aln.hsps:
+            continue
+        hsp = aln.hsps[0]
+        if not hsp.align_length:
+            continue
+        species = "Unknown"
+        if "[" in aln.title and "]" in aln.title:
+            species = aln.title.split("[")[1].split("]")[0]
+        hits.append({
+            "accession": aln.accession,
+            "definition": aln.title[:200],
+            "e_value": hsp.expect,
+            "bit_score": hsp.bits,
+            "identity": hsp.identities / hsp.align_length * 100,
+            "alignment_length": hsp.align_length,
+            "query_coverage": 100 * (abs(hsp.query_end - hsp.query_start) + 1) / query_length,
+            "species": species,
+        })
+    return hits
+
+
+class BlastSubmissionRejected(RuntimeError):
+    """NCBI returned no RID at submission."""
+
+
 def blast_search(
     sequence: str,
     seq_type: str,
@@ -290,7 +322,7 @@ def blast_search(
         eta_m = re.search(r"RTOE\s*=\s*(\d+)", text)
         if not rid_m:
             msg = re.search(r"Message ID#\d+\s*Error:\s*([^<\n]+)", text)
-            raise RuntimeError("NCBI rejected the search: " + (msg.group(1).strip() if msg else "no request ID came back."))
+            raise BlastSubmissionRejected("NCBI rejected the search: " + (msg.group(1).strip() if msg else "no request ID came back."))
         rid = rid_m.group(1)
         eta = int(eta_m.group(1)) if eta_m else 30
         note(stage=f"Submitted. NCBI estimates about {eta}s.", rid=rid, eta=eta)
@@ -329,32 +361,12 @@ def blast_search(
 
         note(stage="Downloading results...", rid=rid)
         xml = _blast_request({"CMD": "Get", "FORMAT_TYPE": "XML", "RID": rid}, timeout=120)
-        record = list(NCBIXML.parse(io.StringIO(xml)))[0]
-
-        hits = []
-        for aln in record.alignments[:max_hits]:
-            hsp = aln.hsps[0]
-            species = "Unknown"
-            if "[" in aln.title and "]" in aln.title:
-                species = aln.title.split("[")[1].split("]")[0]
-            hits.append(
-                {
-                    "accession": aln.accession,
-                    "definition": aln.title[:200],
-                    "e_value": hsp.expect,
-                    "bit_score": hsp.bits,
-                    "identity": hsp.identities / hsp.align_length * 100,
-                    "alignment_length": hsp.align_length,
-                    "query_coverage": 100 * (abs(hsp.query_end - hsp.query_start) + 1) / len(sequence),
-                    "species": species,
-                }
-            )
-        return hits
+        return parse_blast_xml(xml, len(sequence), max_hits)
 
     if relaxed:
         try:
             return attempt({**base, **relaxed})
-        except RuntimeError as exc:
+        except BlastSubmissionRejected:
             note(stage="NCBI did not accept the short-sequence settings. Retrying with standard settings...")
             return attempt(base)
     return attempt(base)

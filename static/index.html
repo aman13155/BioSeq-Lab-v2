@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
-  <link rel="stylesheet" href="/style.css?v=2.2.1">
+  <link rel="stylesheet" href="/style.css?v=2.2.2">
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
   </script>
@@ -106,7 +106,7 @@
         <div class="row between wrap">
           <div><h3>Database search</h3>
             <p class="muted">Runs NCBI BLAST (blastn / blastp) and shows live progress with the NCBI request ID.</p>
-            <label class="check"><input id="blast-fast" type="checkbox" checked> Fast search: curated databases (SwissProt for proteins, RefSeq RNA for DNA/RNA), usually under a minute. Untick for the full nr / nt databases (several minutes).</label></div>
+            <label class="check"><input id="blast-fast" type="checkbox" checked> Fast search: curated databases (SwissProt for proteins, RefSeq RNA for DNA/RNA). Search duration depends on NCBI availability. Untick for full nr / nt databases.</label></div>
           <button id="blast-btn" class="btn alt" type="button">Search NCBI BLAST</button>
         </div>
         <div id="blast-status" class="blast-status" hidden></div>
@@ -213,6 +213,6 @@
 
   <footer class="foot">BioSeq Lab · built from <code>computational_biology_lessons.ipynb</code> · FastAPI + Biopython + Three.js</footer>
 
-  <script type="module" src="/app.js?v=2.2.1"></script>
+  <script type="module" src="/app.js?v=2.2.2"></script>
 </body>
 </html>
