@@ -1,0 +1,61 @@
+{
+  "source": "NC_000932.1; GenBank record from Biopython test fixture",
+  "records": [
+    {
+      "protein_id": "NP_051037.1",
+      "location": "join{[69610:69724](-), [98561:98793](-), [97998:98024](-)}",
+      "product": "ribosomal protein S12",
+      "protein_length": 123,
+      "dna_length": 372
+    },
+    {
+      "protein_id": "NP_051045.1",
+      "location": "join{[12653:12798](-), [11528:11938](-)}",
+      "product": "ATP synthase CF0 B subunit",
+      "protein_length": 184,
+      "dna_length": 555
+    },
+    {
+      "protein_id": "NP_051057.1",
+      "location": "[36937:37240](-)",
+      "product": "ribosomal protein S14",
+      "protein_length": 100,
+      "dna_length": 303
+    },
+    {
+      "protein_id": "NP_051060.2",
+      "location": "join{[44465:44591](-), [43523:43751](-), [42583:42736](-)}",
+      "product": "photosystem I assembly protein Ycf3",
+      "protein_length": 168,
+      "dna_length": 507
+    },
+    {
+      "protein_id": "NP_051062.1",
+      "location": "[48676:49153](-)",
+      "product": "NADH dehydrogenase subunit J",
+      "protein_length": 158,
+      "dna_length": 477
+    },
+    {
+      "protein_id": "NP_051064.1",
+      "location": "[50000:50363](-)",
+      "product": "NADH dehydrogenase subunit 3",
+      "protein_length": 120,
+      "dna_length": 363
+    },
+    {
+      "protein_id": "NP_051065.1",
+      "location": "[52264:52663](-)",
+      "product": "ATP synthase CF1 epsilon subunit",
+      "protein_length": 132,
+      "dna_length": 399
+    },
+    {
+      "protein_id": "NP_051070.1",
+      "location": "[59771:60326](+)",
+      "product": "photosystem I assembly protein Ycf4",
+      "protein_length": 184,
+      "dna_length": 555
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+name: BLAST result verification
+on:
+  push:
+    branches: [q4-blast-verification]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  blastplus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ncbi-blast+
+      - run: pip install -r requirements.txt
+      - run: PYTHONPATH=. python validation/validate_blastplus.py blast-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blastplus-evidence
+          path: blast-evidence/

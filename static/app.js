@@ -402,19 +402,22 @@ async function startBlast() {
       try {
         const j = await api(`/api/blast/${job_id}`);
         if (j.status === 'done') { finishBlast(j.result); }
-        else if (j.status === 'error') { failBlast(j.error); }
+        else if (j.status === 'error') { failBlast(j.error, j.rid); }
         else {
           const link = j.rid ? ` · <a href="https://blast.ncbi.nlm.nih.gov/Blast.cgi?CMD=Get&RID=${enc(j.rid)}" target="_blank" rel="noopener">view on NCBI (RID ${esc(j.rid)})</a>` : '';
-          box.innerHTML = `${esc(j.stage || (j.status === 'queued' ? 'Queued…' : 'Working…'))} · ${Math.round(j.elapsed)}s total${link}<br><span class="muted">Fast searches usually finish in under a minute; full nr/nt searches take several minutes. Keep this tab open.</span>`;
+          box.innerHTML = `${esc(j.stage || (j.status === 'queued' ? 'Queued…' : 'Working…'))} · ${Math.round(j.elapsed)}s total${link}<br><span class="muted">Wait times vary with NCBI load. Save the RID to retrieve your result if this service stops waiting.</span>`;
         }
       } catch (e) { failBlast(e.message); }
     };
     blastTimer = setInterval(poll, 4000); poll();
   } catch (e) { failBlast(e.message); }
 }
-function failBlast(msg) {
+function failBlast(msg, rid) {
   clearInterval(blastTimer); S.hold = 0; pill.textContent = 'analysis ready'; pill.classList.remove('busy');
-  const box = $('#blast-status'); box.hidden = false; box.className = 'blast-status fail'; box.textContent = `BLAST failed: ${msg}`;
+  const box = $('#blast-status'); box.hidden = false; box.className = 'blast-status fail'; box.textContent = `BLAST stopped: ${msg}`;
+  if (rid) {
+    const link = el('a'); link.href = 'https://blast.ncbi.nlm.nih.gov/Blast.cgi?CMD=Get&RID=' + enc(rid); link.target = '_blank'; link.rel = 'noopener'; link.textContent = `Open existing NCBI request (RID ${rid})`; box.append(document.createElement('br'), link);
+  }
   const btn = $('#blast-btn'); btn.disabled = false; btn.textContent = 'Retry BLAST';
 }
 function finishBlast(r) {
