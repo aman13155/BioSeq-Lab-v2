@@ -295,13 +295,19 @@ def blast_search(
         eta = int(eta_m.group(1)) if eta_m else 30
         note(stage=f"Submitted. NCBI estimates about {eta}s.", rid=rid, eta=eta)
 
-        start = time.time()
+        start = time.monotonic()
         unknown = 0
-        time.sleep(max(BLAST_RID_INTERVAL, eta))  # wait at least one minute per RID
+        initial_wait = max(BLAST_RID_INTERVAL, eta)
+        if initial_wait >= max_wait:
+            raise TimeoutError(
+                f"NCBI estimates {eta}s, beyond this service's {max_wait}s wait limit (RID {rid}). "
+                "Retrieve the result by RID on the NCBI BLAST website when ready."
+            )
+        time.sleep(initial_wait)  # respect the upstream estimate and per-RID interval
         while True:
-            waited = int(time.time() - start)
-            if waited > max_wait:
-                raise TimeoutError(f"NCBI is still working after {max_wait // 60} minutes (RID {rid}). Try a shorter sequence.")
+            waited = int(time.monotonic() - start)
+            if time.monotonic() - start >= max_wait:
+                raise TimeoutError(f"NCBI is still working after {max_wait // 60} minutes (RID {rid}). Retrieve the result by RID on NCBI BLAST when ready.")
             info = _blast_request({"CMD": "Get", "FORMAT_OBJECT": "SearchInfo", "RID": rid})
             if "Status=FAILED" in info:
                 raise RuntimeError(f"NCBI reported that the search failed (RID {rid}).")
@@ -316,7 +322,10 @@ def blast_search(
             else:
                 unknown = 0
             note(stage=f"NCBI is searching... {waited}s elapsed", rid=rid, eta=eta)
-            time.sleep(BLAST_RID_INTERVAL)
+            remaining = max_wait - (time.monotonic() - start)
+            if remaining <= 0:
+                raise TimeoutError(f"NCBI is still working (RID {rid}); the service wait limit was reached.")
+            time.sleep(min(BLAST_RID_INTERVAL, remaining))
 
         note(stage="Downloading results...", rid=rid)
         xml = _blast_request({"CMD": "Get", "FORMAT_TYPE": "XML", "RID": rid}, timeout=120)
