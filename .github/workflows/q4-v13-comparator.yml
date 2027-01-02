@@ -1,0 +1,24 @@
+name: Q4 V13 comparator
+on:
+  push:
+    branches: [q4-v13-validation]
+    paths: ['.github/workflows/q4-v13-comparator.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update -qq && sudo apt-get install -y emboss
+      - run: pip install -r requirements.txt numpy primer3-py
+      - run: python -m validation.v13_compare
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v13-comparator
+          path: v13-comparison/
