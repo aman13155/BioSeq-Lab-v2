@@ -198,7 +198,7 @@ addEventListener('scroll', () => { S.scrollV += (scrollY - lastScroll); lastScro
 function frame() {
   if (!renderer) return;
   requestAnimationFrame(frame);
-  if (document.hidden) { clock.getDelta(); return; }
+  if (document.hidden || document.querySelector("#fold-view canvas, #af-view canvas")) { clock.getDelta(); return; }
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
 
   S.energy *= Math.exp(-dt * 1.4);
@@ -343,7 +343,7 @@ function renderResults(d) {
   // reset BLAST panel
   clearInterval(blastTimer);
   $('#blast-status').hidden = true; $('#blast-out').innerHTML = '';
-  $('#dna-out').innerHTML = ''; disposeViewer(); clearInterval(dbTimer); $('#db-status').hidden = true; $('#db-out').innerHTML = '';
+  $('#dna-out').innerHTML = ''; disposeViewer(); clearMol('fold'); clearMol('lookup'); clearInterval(dbTimer); $('#db-status').hidden = true; $('#db-out').innerHTML = '';
   const bb = $('#blast-btn'); bb.disabled = !qc.is_valid; bb.textContent = 'Search NCBI BLAST';
   pill.textContent = 'analysis ready'; pill.classList.remove('busy');
 }
@@ -472,7 +472,7 @@ $('#gene-btn').addEventListener('click', () => {
 
 async function runLookup(body, note) {
   const box = $('#db-status'), out = $('#db-out');
-  disposeViewer(); out.innerHTML = '';
+  disposeViewer(); clearMol('lookup'); pauseMol('fold'); out.innerHTML = '';
   box.hidden = false; box.className = 'blast-status run'; box.textContent = note ? `${note} · querying databases…` : 'Querying databases…';
   $('#gene-btn').disabled = true; S.hold = 0.5; S.pulse = Math.max(S.pulse, 0.8);
   clearInterval(dbTimer);
@@ -610,7 +610,7 @@ function structureCard(res, af) {
 }
 
 /* ---------- 3D protein viewer (C-alpha trace coloured by pLDDT) ---------- */
-function disposeViewer() { if (viewer) { viewer.dead = true; try { viewer.renderer.dispose(); } catch { /* ignore */ } viewer = null; } }
+function disposeViewer() { if (viewer) { viewer.dead = true; try { viewer.renderer.dispose(); viewer.renderer.forceContextLoss(); } catch { /* ignore */ } viewer = null; } }
 const plddtHex = (v) => (v > 90 ? 0x0053d6 : v > 70 ? 0x65cbf3 : v > 50 ? 0xffdb13 : 0xff7d45);
 
 async function showStructure(acc, host) {
@@ -676,6 +676,8 @@ function buildViewer(host, pdb) {
   const loop = () => {
     if (v.dead || !host.isConnected) { r2.dispose(); return; }
     requestAnimationFrame(loop);
+    const bounds = host.getBoundingClientRect();
+    if (document.hidden || bounds.bottom <= 0 || bounds.top >= innerHeight) { clk.getDelta(); return; }
     const dt = Math.min(clk.getDelta(), 0.05);
     const w = host.clientWidth, h = host.clientHeight;
     if (r2.domElement.width !== Math.floor(w * r2.getPixelRatio()) || r2.domElement.height !== Math.floor(h * r2.getPixelRatio())) { r2.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
@@ -706,6 +708,26 @@ function load3Dmol() {
 }
 
 const molState = { fold: null, lookup: null };
+const molEpoch = { fold: 0, lookup: 0 };
+function pauseMol(slot) {
+  const st = molState[slot];
+  if (!st) return;
+  st.spin = false;
+  try { st.v.spin(false); } catch {}
+  if (slot === 'fold') $('#mol-spin')?.classList.remove('on');
+}
+function clearMol(slot) {
+  molEpoch[slot]++;
+  const st = molState[slot];
+  if (!st) return;
+  pauseMol(slot);
+  st.observer?.disconnect();
+  try { st.v.clear(); } catch {}
+  molState[slot] = null;
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { pauseMol('fold'); pauseMol('lookup'); }
+});
 function applyMol(st) {
   const v = st.v;
   v.removeAllSurfaces();
@@ -720,21 +742,27 @@ function applyMol(st) {
 }
 
 async function showModel(slot, host, pdb) {
-  const prev = molState[slot];
-  if (prev) { try { prev.v.clear(); } catch { /* ignore */ } molState[slot] = null; }
+  clearMol(slot);
+  const epoch = molEpoch[slot];
   disposeViewer();
   host.innerHTML = '<div class="af-msg">Rendering…</div>';
   try {
     await load3Dmol();
+    if (epoch !== molEpoch[slot] || !host.isConnected) return null;
     host.innerHTML = '';
     const v = $3Dmol.createViewer(host, { backgroundAlpha: 0 });
     v.addModel(pdb, 'pdb');
-    const st = { v, rep: 'cartoon', color: 'plddt', spin: !calm };
+    const st = { v, rep: 'cartoon', color: 'plddt', spin: false };
     molState[slot] = st;
     applyMol(st); v.zoomTo(); v.render();
-    if (st.spin) v.spin('y', 0.4);
+    if ('IntersectionObserver' in window) {
+      st.observer = new IntersectionObserver(entries => { if (!entries[0].isIntersecting) pauseMol(slot); });
+      st.observer.observe(host);
+    }
     return st;
   } catch (e) {
+    if (epoch !== molEpoch[slot] || !host.isConnected) return null;
+    clearMol(slot);
     host.innerHTML = '';
     try { buildViewer(host, pdb); } catch (e2) { host.innerHTML = `<div class="af-msg">3D unavailable; PDB export is available (${esc(e2.message)}).</div>`; }
     return null;
@@ -762,7 +790,7 @@ function fillFoldSources(d) {
   if (!foldChoices.length) { const o = el('option', '', 'No protein sequence available'); o.value = ''; sel.append(o); }
   $('#fold-btn').disabled = firstOk < 0;
   $('#fold-out').hidden = true; $('#fold-status').hidden = true;
-  const prev = molState.fold; if (prev) { try { prev.v.clear(); } catch { /* ignore */ } molState.fold = null; }
+  clearMol('fold');
 }
 
 function foldStatus(msg, cls = 'run') { const b = $('#fold-status'); b.hidden = false; b.className = `blast-status ${cls}`; b.textContent = msg; }
@@ -804,7 +832,7 @@ function showFold(pdb, info) {
   $('#fold-info').innerHTML = info;
   document.querySelectorAll('#mol-tools [data-rep]').forEach((b) => b.classList.toggle('on', b.dataset.rep === 'cartoon'));
   document.querySelectorAll('#mol-tools [data-color]').forEach((b) => b.classList.toggle('on', b.dataset.color === 'plddt'));
-  $('#mol-spin').classList.toggle('on', !calm);
+  $('#mol-spin').classList.remove('on');
   showModel('fold', $('#fold-view'), pdb);
   S.pulse = 1.6;
 }
@@ -1105,3 +1133,4 @@ else import('three').then(module => {
     requestAnimationFrame(frame);
   } catch { disableScene(); }
 }).catch(disableScene);
+
