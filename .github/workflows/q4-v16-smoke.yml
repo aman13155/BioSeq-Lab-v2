@@ -1,0 +1,22 @@
+name: V16 production smoke
+on:
+  push:
+    branches: [q4-v16-validation]
+    paths: ['.github/workflows/q4-v16-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python validation/v16_live_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v16-live
+          path: v16-live/
