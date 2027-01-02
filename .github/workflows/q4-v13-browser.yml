@@ -1,0 +1,24 @@
+name: Q4 V13 browser
+on:
+  push:
+    branches: [q4-v13-validation]
+    paths: ['.github/workflows/q4-v13-browser.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python -m validation.v13_browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v13-browser
+          path: v13-browser/
