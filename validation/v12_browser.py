@@ -37,6 +37,7 @@ try:
     d=info.value;target=out/(name+'_'+filename);d.save_as(target);assert d.suggested_filename==filename
     return target
    page.goto('http://127.0.0.1:8766',wait_until='domcontentloaded')
+   page.locator('[data-sample=protein]').click();page.locator('#go').click();expect(page.locator('#results')).to_be_visible(timeout=15000)
    page.locator('#af-acc').fill('P69905');page.locator('#af-btn').click()
    def test_pdb():
     f=dl('#dl-pdb','predicted.pdb');assert f.read_bytes()==pdb;return {'bytes':len(pdb),'sha256':hashlib.sha256(pdb).hexdigest()}
