@@ -1,0 +1,146 @@
+[
+  {
+    "genome": "hg19",
+    "chrom": "chr1",
+    "start": 68284280,
+    "end": 68784280
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr2",
+    "start": 70321821,
+    "end": 70821821
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr3",
+    "start": 57654569,
+    "end": 58154569
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr4",
+    "start": 72508065,
+    "end": 73008065
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr5",
+    "start": 74982326,
+    "end": 75482326
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr6",
+    "start": 73439649,
+    "end": 73939649
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr7",
+    "start": 40018698,
+    "end": 40518698
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr8",
+    "start": 55452264,
+    "end": 55952264
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr9",
+    "start": 51002332,
+    "end": 51502332
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr10",
+    "start": 40609686,
+    "end": 41109686
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr11",
+    "start": 76444475,
+    "end": 76944475
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr12",
+    "start": 52064242,
+    "end": 52564242
+  },
+  {
+    "genome": "mm9",
+    "chrom": "chr1",
+    "start": 48565265,
+    "end": 49065265
+  },
+  {
+    "genome": "mm9",
+    "chrom": "chr2",
+    "start": 73625650,
+    "end": 74125650
+  },
+  {
+    "genome": "mm9",
+    "chrom": "chr3",
+    "start": 67377580,
+    "end": 67877580
+  },
+  {
+    "genome": "mm9",
+    "chrom": "chr4",
+    "start": 55380341,
+    "end": 55880341
+  },
+  {
+    "genome": "mm9",
+    "chrom": "chr5",
+    "start": 54772118,
+    "end": 55272118
+  },
+  {
+    "genome": "mm9",
+    "chrom": "chr6",
+    "start": 45679854,
+    "end": 46179854
+  },
+  {
+    "genome": "mm9",
+    "chrom": "chr7",
+    "start": 67261129,
+    "end": 67761129
+  },
+  {
+    "genome": "mm9",
+    "chrom": "chr8",
+    "start": 73666334,
+    "end": 74166334
+  },
+  {
+    "genome": "mm9",
+    "chrom": "chr9",
+    "start": 60636425,
+    "end": 61136425
+  },
+  {
+    "genome": "mm9",
+    "chrom": "chr10",
+    "start": 44444202,
+    "end": 44944202
+  },
+  {
+    "genome": "mm9",
+    "chrom": "chr11",
+    "start": 49076354,
+    "end": 49576354
+  },
+  {
+    "genome": "mm9",
+    "chrom": "chr12",
+    "start": 55879941,
+    "end": 56379941
+  }
+]
