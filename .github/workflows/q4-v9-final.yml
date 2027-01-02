@@ -1,0 +1,57 @@
+name: Q4 V9 final deployed smoke and browser
+on:
+  push:
+    branches: [q4-v9-esmfold-unavailable]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt playwright
+      - run: python -m playwright install --with-deps ${{ matrix.engine }}
+      - name: Run local browser fallback suite
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          p = Path('validation/browser_tests.py')
+          s = p.read_text()
+          s = s.replace("browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox','--disable-webgl'],headless=True)", "browser=getattr(pw,os.environ['ENGINE']).launch(headless=True,**({'args':['--no-sandbox','--disable-webgl']} if os.environ['ENGINE']=='chromium' else {}))")
+          Path('validation/browser_ci.py').write_text(s)
+          PY
+          python validation/browser_ci.py . browser-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-${{ matrix.engine }}
+          path: browser-evidence/
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sleep 25
+      - run: python validation/live_smoke_v9_final.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v9-production-smoke
+          path: |
+            validation/openapi_2_2_5.json
+            validation/smoke_results_2_2_5.json
