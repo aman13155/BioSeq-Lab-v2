@@ -18,7 +18,7 @@ try:
  with sync_playwright() as pw:
   browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
   for name,viewport in [('desktop',{'width':1280,'height':900}),('mobile-sized',{'width':390,'height':844})]:
-   page=browser.new_page(viewport=viewport,accept_downloads=True);err=[];page.on('pageerror',lambda e:err.append(str(e)))
+   page=browser.new_page(viewport=viewport,accept_downloads=True,reduced_motion='reduce');err=[];page.on('pageerror',lambda e:err.append(str(e)))
    def route(r):
     url=r.request.url
     if '/api/structure/P69905' in url:r.fulfill(status=200,content_type='chemical/x-pdb',body=pdb)
@@ -45,7 +45,15 @@ try:
     f=dl('#dl-pml','predicted.pml');s=f.read_text();assert 'load predicted.pdb, model' in s and 'show cartoon, model' in s and 'color af_vhigh, model and b > 90' in s
     return {'bytes':f.stat().st_size,'sha256':hashlib.sha256(f.read_bytes()).hexdigest()}
    test('software WebGL and model canvas',lambda: (expect(page.locator('#fold-view canvas').first).to_be_visible(timeout=20000),{'canvas':True,'software_rendering':True})[1]);test('PDB byte-exact download',test_pdb);test('PyMOL script download and required commands',test_pml)
+   # Isolate lookup download from active molecular render and its animation.
+   try:page.screenshot(path=str(out/(name+'_structure.png')),timeout=5000)
+   except Exception:pass
+   page.close()
+   page=browser.new_page(viewport=viewport,accept_downloads=True,reduced_motion='reduce');page.on('pageerror',lambda e:err.append(str(e)));page.route('**/*',route)
+   page.goto('http://127.0.0.1:8766',wait_until='domcontentloaded')
+   page.locator('[data-sample=protein]').click();page.locator('#go').click();expect(page.locator('#results')).to_be_visible(timeout=15000)
    page.locator('#gene-sym').fill('BRCA1');page.locator('#gene-btn').click()
+   expect(page.locator('[data-csv=gtex]')).to_be_visible(timeout=15000)
    def test_csv():
     f=dl('[data-csv=gtex]','gtex_eqtl_'+gtex['data']['gene_symbol']+'_'+gtex['data']['dataset']+'.csv')
     with f.open(newline='') as stream:
@@ -60,7 +68,9 @@ try:
     return {'rows':len(got),'fields':len(fields),'byte_size':f.stat().st_size,'sha256':hashlib.sha256(f.read_bytes()).hexdigest()}
    test('GTEx CSV complete rows and field equality',test_csv)
    test('no uncaught JavaScript errors',lambda: (assert_empty(err)))
-   page.screenshot(path=str(out/(name+'.png')),full_page=False);page.close()
+   try:page.screenshot(path=str(out/(name+'_lookup.png')),timeout=5000)
+   except Exception:pass
+   page.close()
   browser.close()
 finally:
  server.terminate();server.wait(timeout=10)
