@@ -1,0 +1,46 @@
+name: Q4 V13 validation
+on:
+  push:
+    branches: [q4-v13-validation]
+    paths: ['.github/workflows/q4-v13.yml']
+permissions:
+  contents: read
+jobs:
+  genome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0,1,2,3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt numpy
+      - run: python -m validation.v13_benchmark genome ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v13-genome-${{ matrix.part }}
+          path: v13-results/
+  external:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [structure,genes]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt numpy
+      - run: python -m validation.v13_benchmark ${{ matrix.kind }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v13-${{ matrix.kind }}
+          path: v13-results/
