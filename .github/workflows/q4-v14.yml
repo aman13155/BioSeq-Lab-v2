@@ -1,0 +1,55 @@
+name: Q4 V14 independent validation
+on:
+  push:
+    branches: [q4-v14-validation]
+    paths: ['.github/workflows/q4-v14.yml']
+permissions:
+  contents: read
+jobs:
+  emboss:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update -qq && sudo apt-get install -y emboss
+      - run: pip install -r requirements.txt numpy primer3-py
+      - run: python -m validation.v14_emboss
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v14-emboss
+          path: v14-emboss/
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt playwright
+      - run: python -m playwright install --with-deps ${{ matrix.engine }}
+      - env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          p = Path('validation/browser_tests.py')
+          s = p.read_text()
+          s = s.replace("browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox','--disable-webgl'],headless=True)", "browser=getattr(pw,os.environ['ENGINE']).launch(headless=True,**({'args':['--no-sandbox','--disable-webgl']} if os.environ['ENGINE']=='chromium' else {}))")
+          Path('validation/browser_ci.py').write_text(s)
+          PY
+          python validation/browser_ci.py . browser-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v14-browser-${{ matrix.engine }}
+          path: browser-evidence/
