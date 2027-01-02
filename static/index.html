@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
-  <link rel="stylesheet" href="/style.css?v=2.2.4">
+  <link rel="stylesheet" href="/style.css?v=2.2.5">
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
   </script>
@@ -138,7 +138,7 @@
 
       <div class="card reveal" id="fold-card">
         <h3>Predict 3D protein structure</h3>
-        <p class="muted">New sequences are folded with ESMFold, an AlphaFold-class predictor (up to 400 aa). Known proteins already have AlphaFold DB models: use the databases card above, or enter a UniProt accession here.</p>
+        <p class="muted">The public ESMFold endpoint returned HTTP 410 (Gone) during validation. New-sequence folding may be unavailable; use a local/ColabFold workflow instead. For known proteins, enter a UniProt accession to fetch an AlphaFold DB model.</p>
         <div class="row gap wrap fold-controls">
           <label class="field">Sequence to fold
             <select id="fold-src" class="wide-sel"></select>
@@ -195,7 +195,7 @@
         <article class="card feat tilt reveal"><span class="num">02</span><h3>ORF finder</h3><p>Scans all six reading frames, draws a clickable map, and flies the 3D helix to any ORF you pick.</p></article>
         <article class="card feat tilt reveal"><span class="num">03</span><h3>NCBI BLAST</h3><p>Checks whether your sequence already exists, with live progress, identity, query coverage and search evidence.</p></article>
         <article class="card feat tilt reveal"><span class="num">04</span><h3>Nine databases</h3><p>NCBI Gene, Ensembl, UniProt, AlphaFold, PDB, KEGG, Reactome, ClinVar and GTEx eQTL, queried in one click.</p></article>
-        <article class="card feat tilt reveal"><span class="num">05</span><h3>3D structure</h3><p>Fold new proteins with ESMFold or load AlphaFold DB models, coloured by confidence.</p></article>
+        <article class="card feat tilt reveal"><span class="num">05</span><h3>3D structure</h3><p>Load AlphaFold DB models, coloured by confidence. New-sequence folding depends on the external ESMFold service, which returned HTTP 410 during validation.</p></article>
         <article class="card feat tilt reveal"><span class="num">06</span><h3>PyMOL export</h3><p>Download the PDB and a ready-made PyMOL script that reproduces the view on your computer.</p></article>
       </div>
     </section>
@@ -213,6 +213,6 @@
 
   <footer class="foot">BioSeq Lab · built from <code>computational_biology_lessons.ipynb</code> · FastAPI + Biopython + Three.js</footer>
 
-  <script type="module" src="/app.js?v=2.2.4"></script>
+  <script type="module" src="/app.js?v=2.2.5"></script>
 </body>
 </html>
