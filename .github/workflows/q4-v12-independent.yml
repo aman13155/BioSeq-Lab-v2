@@ -1,0 +1,27 @@
+name: Q4 V12 independent review
+on:
+  push:
+    branches: [q4-v12-independent-review]
+    paths: ['.github/workflows/q4-v12-independent.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        experiment: [genome, structure]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt numpy
+      - run: python -m validation.v12_independent ${{ matrix.experiment }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v12-${{ matrix.experiment }}
+          path: v12-evidence/
