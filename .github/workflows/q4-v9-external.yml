@@ -1,0 +1,28 @@
+name: Q4 V9 external validation
+on:
+  push:
+    branches: [q4-v9-terminal-validation]
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        experiment: [genome, remote]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt numpy
+      - if: matrix.experiment == 'genome'
+        run: sudo apt-get update && sudo apt-get install -y emboss
+      - run: python -m validation.v9_external ${{ matrix.experiment }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v9-${{ matrix.experiment }}
+          path: v9-external/
