@@ -1,0 +1,23 @@
+name: Q4 V13 structural extension
+on:
+  push:
+    branches: [q4-v13-validation]
+    paths: ['.github/workflows/q4-v13-structure-extension.yml']
+permissions:
+  contents: read
+jobs:
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt numpy
+      - run: python -m validation.v13_structure_extension structure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v13-structure-extension
+          path: v13-results/
