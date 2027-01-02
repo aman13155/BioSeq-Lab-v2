@@ -13,6 +13,7 @@ import time
 import threading
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from collections import Counter
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
@@ -249,16 +250,36 @@ def _blast_request(params: Dict[str, Any], post: bool = False, timeout: int = 60
 
 def parse_blast_xml(xml: str, query_length: int, max_hits: int = 10) -> List[Dict[str, Any]]:
     """Parse a single-query NCBI BLAST XML result using the first HSP per hit."""
+    # SearchInfo READY/no is not sufficient: NCBI can put errors in terminal XML.
+    root = ET.fromstring(xml)
+    iterations = root.findall("./BlastOutput_iterations/Iteration")
+    if root.tag != "BlastOutput" or len(iterations) != 1:
+        raise ValueError("Expected one classic BLAST XML query result.")
+    iteration = iterations[0]
+    if any(int(value or "0") != query_length for value in
+           (root.findtext("BlastOutput_query-len"), iteration.findtext("Iteration_query-len"))):
+        raise ValueError("BLAST XML query length does not match the submitted query.")
+    message = (iteration.findtext("Iteration_message") or "").strip()
+    if message and message.rstrip(".").lower() != "no hits found":
+        raise RuntimeError(f"NCBI terminal XML message: {message}")
+    hit_container = iteration.find("Iteration_hits")
+    if hit_container is None:
+        raise ValueError("BLAST XML is missing the hit container.")
+    if message and len(hit_container):
+        raise ValueError("BLAST XML contains contradictory no-hit message and hits.")
     record = NCBIXML.read(io.StringIO(xml))
     if query_length <= 0 or record.query_length != query_length:
         raise ValueError("BLAST XML query length does not match the submitted query.")
     hits = []
     for aln in record.alignments[:max_hits]:
         if not aln.hsps:
-            continue
+            raise ValueError("BLAST hit has no HSP.")
         hsp = aln.hsps[0]
         if not hsp.align_length:
-            continue
+            raise ValueError("BLAST HSP has zero alignment length.")
+        if not (1 <= hsp.query_start <= query_length and 1 <= hsp.query_end <= query_length
+                and 0 <= hsp.identities <= hsp.align_length):
+            raise ValueError("BLAST HSP coordinates or identity are invalid.")
         species = "Unknown"
         if "[" in aln.title and "]" in aln.title:
             species = aln.title.split("[")[1].split("]")[0]
@@ -348,8 +369,7 @@ def blast_search(
                 if unknown >= 3:
                     raise RuntimeError(f"NCBI does not recognise this search (RID {rid}).")
             elif "Status=READY" in info:
-                if "ThereAreHits=no" in info:
-                    return []
+                reported_no_hits = "ThereAreHits=no" in info
                 break
             else:
                 unknown = 0
@@ -361,7 +381,13 @@ def blast_search(
 
         note(stage="Downloading results...", rid=rid)
         xml = _blast_request({"CMD": "Get", "FORMAT_TYPE": "XML", "RID": rid}, timeout=120)
-        return parse_blast_xml(xml, len(sequence), max_hits)
+        try:
+            hits = parse_blast_xml(xml, len(sequence), max_hits)
+            if reported_no_hits and hits:
+                raise ValueError("SearchInfo and terminal XML disagree about hits.")
+            return hits
+        except Exception as exc:
+            raise RuntimeError(f"NCBI result could not be verified (RID {rid}): {exc}") from exc
 
     if relaxed:
         try:
@@ -422,6 +448,11 @@ def database_search(
         if progress:
             progress(stage="Reading annotation...")
         annotation = fetch_annotation(best["accession"], seq_type)
+        # Correct the top-hit heuristic only with matching authoritative metadata.
+        if annotation and annotation.get("accession", "").split(".")[0] == best["accession"].split(".")[0]:
+            organism = annotation.get("organism")
+            if organism and organism != "Unknown":
+                best["species"] = organism
     return {"match_status": status, "blast_hits": hits, "best_annotation": annotation,
             "recommendation": rec, "database": database, "query_length": len(sequence),
             "retrieved_utc": datetime.now(timezone.utc).isoformat(), "thresholds": thresholds,
