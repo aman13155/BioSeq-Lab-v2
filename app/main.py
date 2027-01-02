@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from . import databases, dna, pipeline, samples, structure
 
-app = FastAPI(title="BioSeq Lab", version="2.2.5")
+app = FastAPI(title="BioSeq Lab", version="2.2.6")
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 
@@ -185,3 +185,4 @@ def get_structure(accession: str) -> str:
 
 # Static frontend last, so /api/* wins.
 app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
+
