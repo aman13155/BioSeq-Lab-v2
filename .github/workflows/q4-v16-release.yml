@@ -1,0 +1,39 @@
+name: V16 release verification
+on:
+  push:
+    branches: [q4-v16-rcms-release]
+    paths: ['.github/workflows/q4-v16-release.yml']
+permissions:
+  contents: read
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt playwright httpx
+      - run: python -m playwright install --with-deps ${{ matrix.engine }}
+      - run: mkdir -p v16-results && python -m validation.v16_api v16-results/api.json
+      - env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p = Path('validation/v16_browser.py')
+          s = p.read_text()
+          s = s.replace("browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox','--disable-webgl'],headless=True)", "browser=getattr(pw,os.environ['ENGINE']).launch(headless=True,**({'args':['--no-sandbox','--disable-webgl']} if os.environ['ENGINE']=='chromium' else {}))")
+          Path('validation/v16_browser_ci.py').write_text(s)
+          PY
+          python validation/v16_browser_ci.py . v16-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v16-release-${{ matrix.engine }}
+          path: v16-results/

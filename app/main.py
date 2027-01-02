@@ -14,9 +14,9 @@ from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import databases, dna, pipeline, samples, structure
+from . import databases, dna, pipeline, samples, structure, rcms
 
-app = FastAPI(title="BioSeq Lab", version="2.2.6")
+app = FastAPI(title="BioSeq Lab", version="2.2.7")
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 
@@ -36,6 +36,18 @@ class DnaRequest(BaseModel):
     sequence: str = Field(..., min_length=1, max_length=200_000)
     start: Optional[int] = Field(None, ge=1)
     end: Optional[int] = Field(None, ge=1)
+
+
+class RCMSRequest(BaseModel):
+    sequence: str = Field(..., min_length=1, max_length=200_000)
+    profile: str = Field("ucsc", pattern="^(ucsc|nmi)$")
+
+
+RCMS_LIMIT = threading.BoundedSemaphore(2)
+RCMS_PROFILES = {
+    "ucsc": ((2, 2, 0), 0.50, 100, 200, 500),
+    "nmi": ((0, 1, 3), 0.10, 250, 1, 1000),
+}
 
 
 class LookupRequest(BaseModel):
@@ -121,6 +133,31 @@ def dna_calc(req: DnaRequest) -> Dict[str, Any]:
         return dna.calculate(req.sequence, req.start, req.end)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
+
+
+@app.post("/api/rcms")
+def experimental_rcms(req: RCMSRequest) -> Dict[str, Any]:
+    """Opt-in experimental sequence support; not a tissue methylation predictor."""
+    try:
+        seq = pipeline.clean_sequence(req.sequence)
+        w, t, g, l, minimum = RCMS_PROFILES[req.profile]
+        if not minimum <= len(seq) <= 100_000:
+            raise ValueError(f"Profile requires {minimum:,} to 100,000 canonical DNA bases.")
+        if set(seq) - set("ACGT"):
+            raise ValueError("RCMS requires canonical DNA (ACGT only).")
+        if not RCMS_LIMIT.acquire(blocking=False):
+            raise HTTPException(429, "RCMS is busy. Try again shortly.")
+        try:
+            calls = rcms.predict(seq, w, t, g, l)
+        finally:
+            RCMS_LIMIT.release()
+        return {"experimental": True, "profile": req.profile, "length": len(seq),
+                "coordinate_system": "1-based inclusive", "scales": list(rcms.SCALES),
+                "weights": list(w), "threshold": t, "gap": g, "min_length": l,
+                "intervals": [{"start": a+1, "end": b, "length": b-a} for a,b in calls],
+                "warning": "Sequence-based candidates only; not methylation or diagnostic predictions."}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @app.post("/api/blast")
