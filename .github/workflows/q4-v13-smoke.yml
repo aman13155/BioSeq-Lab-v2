@@ -1,0 +1,24 @@
+name: Q4 V13 live smoke
+on:
+  push:
+    branches: [q4-v13-smoke]
+    paths: ['.github/workflows/q4-v13-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python validation/v13_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v13-production-smoke
+          path: |
+            validation/smoke_results_2_2_6.json
+            validation/openapi_2_2_6.json
