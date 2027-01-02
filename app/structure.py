@@ -84,10 +84,15 @@ def confidence_summary(pdb: str) -> Dict[str, Any]:
 RETRY_CODES = {429, 500, 502, 503, 504}
 ATTEMPTS = 3
 BACKOFF = (6, 15)  # seconds to wait before attempt 2 and 3
+_ESMFOLD_RETIRED = False
+_ESMFOLD_GONE = ("The public ESMFold endpoint returned HTTP 410 (Gone). New-sequence folding is unavailable through BioSeq Lab; use AlphaFold DB for known proteins or a local/ColabFold workflow. No predicted structure was returned.")
 
 
 @lru_cache(maxsize=16)  # only successful results are cached; errors are retried next time
 def _esmfold(seq: str) -> str:
+    global _ESMFOLD_RETIRED
+    if _ESMFOLD_RETIRED:
+        raise RuntimeError(_ESMFOLD_GONE)
     last = "no response"
     for attempt in range(ATTEMPTS):
         if attempt:
@@ -103,6 +108,9 @@ def _esmfold(seq: str) -> str:
                 pdb = resp.read(10_000_000).decode("utf-8", "replace")
         except urllib.error.HTTPError as exc:
             last = f"HTTP {exc.code}"
+            if exc.code == 410:
+                _ESMFOLD_RETIRED = True
+                raise RuntimeError(_ESMFOLD_GONE) from exc
             if exc.code in RETRY_CODES:  # the free service is often overloaded or times out
                 continue
             raise RuntimeError(f"ESMFold service returned HTTP {exc.code}.") from exc
