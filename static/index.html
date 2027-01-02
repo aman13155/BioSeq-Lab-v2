@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
-  <link rel="stylesheet" href="/style.css?v=2.2.6">
+  <link rel="stylesheet" href="/style.css?v=2.2.7">
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
   </script>
@@ -100,6 +100,17 @@
         </div>
         <p id="dna-err" class="err" role="alert" hidden></p>
         <div id="dna-out"></div>
+        <details class="how">
+          <summary>Experimental multiscale CpG candidates (RCMS)</summary>
+          <p class="muted">Optional research preview. It analyses the entire input DNA, independently of the region calculator. It does not replace the existing CpG detector or measure methylation. The NMI profile is sequence-based and is not tissue-specific.</p>
+          <div class="row gap wrap">
+            <label class="field">Reference-conditioned profile
+              <select id="rcms-profile"><option value="ucsc">UCSC CGI-like (500–100,000 bases)</option><option value="nmi">NMI-like (1,000–100,000 bases)</option></select>
+            </label>
+            <button id="rcms-go" class="btn alt" type="button">Run experimental RCMS</button>
+          </div>
+          <div id="rcms-out" role="status" aria-live="polite"></div>
+        </details>
       </div>
 
       <div class="card reveal" id="blast-card">
@@ -213,7 +224,7 @@
 
   <footer class="foot">BioSeq Lab · built from <code>computational_biology_lessons.ipynb</code> · FastAPI + Biopython + Three.js</footer>
 
-  <script type="module" src="/app.js?v=2.2.6"></script>
+  <script type="module" src="/app.js?v=2.2.7"></script>
 </body>
 </html>
 
