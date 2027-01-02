@@ -1,0 +1,23 @@
+name: Q4 V14 nine-adapter audit
+on:
+  push:
+    branches: [q4-v14-validation]
+    paths: ['.github/workflows/q4-v14-db.yml']
+permissions:
+  contents: read
+jobs:
+  lookup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m validation.v14_databases
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v14-databases
+          path: v14-databases/
