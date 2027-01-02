@@ -46,7 +46,7 @@ def genome(part):
             seq=json.loads(fetch('https://api.genome.ucsc.edu/getData/sequence?'+q,tag+'_seq.json'))['dna'].upper();time.sleep(.4)
             if len(seq)!=100000 or set(seq)-set('ACGT'):row.update(status='excluded',canonical_bp=sum(x in 'ACGT' for x in seq));continue
             rawtrack=json.loads(fetch('https://api.genome.ucsc.edu/getData/track?track=cpgIslandExt;'+q,tag+'_track.json'));time.sleep(.4)
-            track=rawtrack.get('cpgIslandExt',[]);assert rawtrack.get('itemsReturned')==len(track)
+            track=rawtrack['cpgIslandExt'];assert isinstance(track,list) and rawtrack.get('genome')=='hg19' and rawtrack.get('chrom')==c and rawtrack.get('start')==a and rawtrack.get('end')==b;assert rawtrack.get('itemsReturned',0)==len(track)
             pred=[]
             for x in (0,50000):
                 y=x+50000;l=max(0,x-2000);h=min(100000,y+2000)
