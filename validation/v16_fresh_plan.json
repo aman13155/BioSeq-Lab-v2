@@ -1,0 +1,194 @@
+[
+  {
+    "genome": "hg19",
+    "chrom": "chr1",
+    "start": 7308013,
+    "end": 7408013
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr2",
+    "start": 18506305,
+    "end": 18606305
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr3",
+    "start": 7589078,
+    "end": 7689078
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr4",
+    "start": 17746885,
+    "end": 17846885
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr5",
+    "start": 13216613,
+    "end": 13316613
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr6",
+    "start": 14300705,
+    "end": 14400705
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr7",
+    "start": 30880322,
+    "end": 30980322
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr8",
+    "start": 16076795,
+    "end": 16176795
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr9",
+    "start": 15590742,
+    "end": 15690742
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr10",
+    "start": 30814512,
+    "end": 30914512
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr11",
+    "start": 9276174,
+    "end": 9376174
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr12",
+    "start": 30531626,
+    "end": 30631626
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr13",
+    "start": 18796623,
+    "end": 18896623
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr14",
+    "start": 14917355,
+    "end": 15017355
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr15",
+    "start": 5353875,
+    "end": 5453875
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr16",
+    "start": 22721757,
+    "end": 22821757
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr17",
+    "start": 24871943,
+    "end": 24971943
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr18",
+    "start": 20899563,
+    "end": 20999563
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr19",
+    "start": 25490307,
+    "end": 25590307
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr20",
+    "start": 7175341,
+    "end": 7275341
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr21",
+    "start": 31343911,
+    "end": 31443911
+  },
+  {
+    "genome": "hg19",
+    "chrom": "chr22",
+    "start": 25971686,
+    "end": 26071686
+  },
+  {
+    "genome": "mm10",
+    "chrom": "chr1",
+    "start": 17159143,
+    "end": 17259143
+  },
+  {
+    "genome": "mm10",
+    "chrom": "chr2",
+    "start": 10790063,
+    "end": 10890063
+  },
+  {
+    "genome": "mm10",
+    "chrom": "chr3",
+    "start": 14746201,
+    "end": 14846201
+  },
+  {
+    "genome": "mm10",
+    "chrom": "chr4",
+    "start": 33838281,
+    "end": 33938281
+  },
+  {
+    "genome": "mm10",
+    "chrom": "chr5",
+    "start": 19629930,
+    "end": 19729930
+  },
+  {
+    "genome": "mm10",
+    "chrom": "chr6",
+    "start": 8197343,
+    "end": 8297343
+  },
+  {
+    "genome": "mm10",
+    "chrom": "chr7",
+    "start": 25948022,
+    "end": 26048022
+  },
+  {
+    "genome": "mm10",
+    "chrom": "chr8",
+    "start": 24383506,
+    "end": 24483506
+  },
+  {
+    "genome": "mm10",
+    "chrom": "chr9",
+    "start": 32205820,
+    "end": 32305820
+  },
+  {
+    "genome": "mm10",
+    "chrom": "chr10",
+    "start": 27054330,
+    "end": 27154330
+  }
+]
