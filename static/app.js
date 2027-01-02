@@ -1134,3 +1134,29 @@ else import('three').then(module => {
   } catch { disableScene(); }
 }).catch(disableScene);
 
+
+// Experimental RCMS is opt-in and never changes the default DNA calculator.
+const rcmsRun = $('#rcms-go'), rcmsOut = $('#rcms-out'), rcmsProfile = $('#rcms-profile');
+let rcmsGeneration = 0;
+const clearRCMS = () => { rcmsGeneration++; rcmsOut.textContent = ''; rcmsRun.disabled = false; };
+ta.addEventListener('input', clearRCMS);
+document.querySelectorAll('[data-sample]').forEach(b => b.addEventListener('click', clearRCMS));
+rcmsProfile.addEventListener('change', clearRCMS);
+rcmsRun.addEventListener('click', async () => {
+  const generation = ++rcmsGeneration, sequence = ta.value, profile = rcmsProfile.value;
+  rcmsRun.disabled = true; rcmsOut.textContent = 'Calculating experimental candidates…';
+  try {
+    const data = await api('/api/rcms', { sequence, profile });
+    if (generation !== rcmsGeneration || sequence !== ta.value || profile !== rcmsProfile.value) return;
+    const rows = data.intervals.slice(0, 1000);
+    rcmsOut.innerHTML = '<p class="muted">' + esc(data.warning) + ' ' + esc(data.coordinate_system) +
+      '. ' + fmt(data.intervals.length) + ' candidate intervals; showing up to 1,000.</p>' +
+      (rows.length ? '<div class="table-wrap"><table><thead><tr><th>Start</th><th>End</th><th>Length</th></tr></thead><tbody>' +
+        rows.map(i => '<tr><td>' + fmt(i.start) + '</td><td>' + fmt(i.end) + '</td><td>' + fmt(i.length) + '</td></tr>').join('') +
+        '</tbody></table></div>' : '<p>No candidate intervals.</p>');
+  } catch (e) {
+    if (generation === rcmsGeneration) rcmsOut.textContent = e.message;
+  } finally {
+    if (generation === rcmsGeneration) rcmsRun.disabled = false;
+  }
+});
