@@ -33,7 +33,7 @@ uvicorn app.main:app --reload
 | POST | `/api/lookup` | Gene/protein database lookup from a BLAST accession or a gene symbol; returns `job_id` |
 | GET | `/api/jobs/{job_id}` | Poll any job (BLAST or lookup) |
 | GET | `/api/structure/{uniprot}` | AlphaFold model (PDB text) for the 3D viewer |
-| POST | `/api/predict` | Fold a protein (16-400 aa) with ESMFold; returns `job_id`, result has the PDB text and mean pLDDT |
+| POST | `/api/predict` | Request ESMFold (16-400 aa); returns `job_id`. The public endpoint returned HTTP 410; jobs report unavailability rather than a prediction. |
 | GET | `/api/samples` | The DNA and protein from the notebook |
 | GET | `/api/health` | Render health check |
 
@@ -57,7 +57,7 @@ Each source reports found / no match / error / skipped, so one service being dow
 ## Structure prediction
 
 - **AlphaFold DB** - precomputed AlphaFold models for known proteins. Shown automatically after a database lookup, or enter a UniProt accession in the "Predict 3D protein structure" card.
-- **ESMFold** - folds a brand-new protein or a translated ORF (16-400 aa) through the free ESM Atlas API. This is the practical stand-in for running AlphaFold, which needs a GPU and ~2 TB of databases and cannot run on a Render web service. For AlphaFold2 on any sequence, use the ColabFold notebook.
+- **ESMFold** - the public ESM Atlas endpoint returned HTTP 410 in validation. The application reports unavailability and suppresses further requests to the retired endpoint for that process. AlphaFold DB retrieval remains available; use a local/ColabFold workflow for new sequences.
 - **PyMOL** - PyMOL is a desktop program, so it is not run on the server. The page gives you a PyMOL-style viewer in the browser (3Dmol.js: cartoon / sticks / spheres / surface, colour by pLDDT, secondary structure or rainbow), plus **Download PDB** and **Download PyMOL script (.pml)**. To open it in PyMOL, put `predicted.pdb` and `predicted.pml` in one folder and run `@predicted.pml`. For a ray-traced image: `pymol -cq tools/render_pymol.py -- predicted.pdb predicted.png`.
 
 
