@@ -14,6 +14,7 @@ import threading
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+import math
 from collections import Counter
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
@@ -248,7 +249,7 @@ def _blast_request(params: Dict[str, Any], post: bool = False, timeout: int = 60
         return resp.read().decode("utf-8", "replace")
 
 
-def parse_blast_xml(xml: str, query_length: int, max_hits: int = 10) -> List[Dict[str, Any]]:
+def parse_blast_xml(xml: str, query_length: int, max_hits: int = 10, *, expected_program: Optional[str] = None, expected_database: Optional[str] = None) -> List[Dict[str, Any]]:
     """Parse a single-query NCBI BLAST XML result using the first HSP per hit."""
     # SearchInfo READY/no is not sufficient: NCBI can put errors in terminal XML.
     root = ET.fromstring(xml)
@@ -256,6 +257,14 @@ def parse_blast_xml(xml: str, query_length: int, max_hits: int = 10) -> List[Dic
     if root.tag != "BlastOutput" or len(iterations) != 1:
         raise ValueError("Expected one classic BLAST XML query result.")
     iteration = iterations[0]
+    if expected_program is not None and (root.findtext("BlastOutput_program") or "").strip().lower() != expected_program.lower():
+        raise ValueError("BLAST XML program does not match the submitted program.")
+    if expected_database is not None and (root.findtext("BlastOutput_db") or "").strip().lower() != expected_database.lower():
+        raise ValueError("BLAST XML database does not match the submitted database.")
+    outer_id = (root.findtext("BlastOutput_query-ID") or "").strip()
+    inner_id = (iteration.findtext("Iteration_query-ID") or "").strip()
+    if outer_id and inner_id and outer_id != inner_id:
+        raise ValueError("BLAST XML query identifiers disagree.")
     if any(int(value or "0") != query_length for value in
            (root.findtext("BlastOutput_query-len"), iteration.findtext("Iteration_query-len"))):
         raise ValueError("BLAST XML query length does not match the submitted query.")
@@ -275,11 +284,15 @@ def parse_blast_xml(xml: str, query_length: int, max_hits: int = 10) -> List[Dic
         if not aln.hsps:
             raise ValueError("BLAST hit has no HSP.")
         hsp = aln.hsps[0]
-        if not hsp.align_length:
-            raise ValueError("BLAST HSP has zero alignment length.")
+        if not hsp.align_length or hsp.align_length < 0:
+            raise ValueError("BLAST HSP has zero alignment length or a negative length.")
         if not (1 <= hsp.query_start <= query_length and 1 <= hsp.query_end <= query_length
                 and 0 <= hsp.identities <= hsp.align_length):
             raise ValueError("BLAST HSP coordinates or identity are invalid.")
+        if abs(hsp.query_end - hsp.query_start) + 1 > hsp.align_length:
+            raise ValueError("BLAST HSP query span exceeds alignment length.")
+        if not (math.isfinite(hsp.expect) and hsp.expect >= 0 and math.isfinite(hsp.bits) and hsp.bits >= 0):
+            raise ValueError("BLAST HSP significance statistics are invalid.")
         species = "Unknown"
         if "[" in aln.title and "]" in aln.title:
             species = aln.title.split("[")[1].split("]")[0]
@@ -369,7 +382,11 @@ def blast_search(
                 if unknown >= 3:
                     raise RuntimeError(f"NCBI does not recognise this search (RID {rid}).")
             elif "Status=READY" in info:
-                reported_no_hits = "ThereAreHits=no" in info
+                markers = set(re.findall(r"(?im)^\s*ThereAreHits\s*=\s*(yes|no)\s*$", info))
+                markers = {m.lower() for m in markers}
+                if len(markers) > 1:
+                    raise RuntimeError(f"NCBI SearchInfo contains contradictory hit indicators (RID {rid}).")
+                reported_hits = next(iter(markers), None)
                 break
             else:
                 unknown = 0
@@ -382,8 +399,8 @@ def blast_search(
         note(stage="Downloading results...", rid=rid)
         xml = _blast_request({"CMD": "Get", "FORMAT_TYPE": "XML", "RID": rid}, timeout=120)
         try:
-            hits = parse_blast_xml(xml, len(sequence), max_hits)
-            if reported_no_hits and hits:
+            hits = parse_blast_xml(xml, len(sequence), max_hits, expected_program=program, expected_database=database)
+            if (reported_hits == "no" and hits) or (reported_hits == "yes" and not hits):
                 raise ValueError("SearchInfo and terminal XML disagree about hits.")
             return hits
         except Exception as exc:
