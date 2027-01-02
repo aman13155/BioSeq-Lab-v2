@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from . import databases, dna, pipeline, samples, structure
 
-app = FastAPI(title="BioSeq Lab", version="2.2.3")
+app = FastAPI(title="BioSeq Lab", version="2.2.4")
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 
